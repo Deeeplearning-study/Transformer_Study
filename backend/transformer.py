@@ -32,6 +32,9 @@ class PositionalEncoding(tf.keras.layers.Layer):
     print(pos_encoding.shape)
     return tf.cast(pos_encoding, tf.float32)
 
+  def compute_output_shape(self, input_shape):
+    return input_shape
+
   def call(self, inputs):
     return inputs + self.pos_encoding[:, :tf.shape(inputs)[1], :]
 
@@ -323,16 +326,18 @@ def transformer(vocab_size, num_layers, dff,
   return tf.keras.Model(inputs=[inputs, dec_inputs], outputs=outputs, name=name)
 
 # 손실함수 정의
-def loss_function(y_true, y_pred):
-  y_true = tf.reshape(y_true, shape=(-1, MAX_LENGTH - 1))
+def get_loss_function(max_length):
+  def loss_function(y_true, y_pred):
+    y_true = tf.reshape(y_true, shape=(-1, max_length - 1))
 
-  loss = tf.keras.losses.SparseCategoricalCrossentropy(
-      from_logits=True, reduction='none')(y_true, y_pred)
+    loss = tf.keras.losses.SparseCategoricalCrossentropy(
+        from_logits=True, reduction='none')(y_true, y_pred)
 
-  mask = tf.cast(tf.not_equal(y_true, 0), tf.float32)
-  loss = tf.multiply(loss, mask)
+    mask = tf.cast(tf.not_equal(y_true, 0), tf.float32)
+    loss = tf.multiply(loss, mask)
 
-  return tf.reduce_mean(loss)
+    return tf.reduce_mean(loss)
+  return loss_function
 
 # 학습률 스케줄러 정의
 class CustomSchedule(tf.keras.optimizers.schedules.LearningRateSchedule):
